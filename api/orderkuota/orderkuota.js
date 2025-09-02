@@ -166,35 +166,42 @@ module.exports = function (app) {
 
   // Mutasi QRIS
   app.get("/orderkuota/mutasiqr", async (req, res) => {
-    const { apikey, username, token } = req.query;
-    if (!global.apikey.includes(apikey)) return res.json({ status: false, error: 'Apikey invalid' });
-    if (!username) return res.json({ status: false, error: 'Missing username' });
-    if (!token) return res.json({ status: false, error: 'Missing token' });
+  const { apikey, username, token, nominal } = req.query;
+  if (!global.apikey.includes(apikey)) return res.json({ status: false, error: 'Apikey invalid' });
+  if (!username) return res.json({ status: false, error: 'Missing username' });
+  if (!token) return res.json({ status: false, error: 'Missing token' });
 
-    try {
-      const ok = new OrderKuota(username, token);
-      const response = await ok.getTransactionQris();
+  try {
+    const ok = new OrderKuota(username, token);
+    const response = await ok.getTransactionQris();
 
-      let history = [];
-      if (response?.results?.qris_history?.results) {
-        history = response.results.qris_history.results;
-      } else if (response?.qris_history?.results) {
-        history = response.qris_history.results;
-      } else {
-        return res.json({ status: false, error: 'Mutasi tidak ditemukan' });
-      }
-
-      const filtered = history.filter(e =>
-        e.status?.toUpperCase().includes("SUCCESS") ||
-        e.status?.toUpperCase().includes("BERHASIL") ||
-        e.status?.toUpperCase().includes("IN")
-      );
-
-      res.json({ status: true, result: filtered });
-    } catch (err) {
-      res.status(500).json({ status: false, error: err.message });
+    // Cari data di struktur hasil response
+    let history = [];
+    if (response?.results?.qris_history?.results) {
+      history = response.results.qris_history.results;
+    } else if (response?.qris_history?.results) {
+      history = response.qris_history.results;
     }
-  });
+
+    if (!history.length) {
+      return res.json({ status: false, error: 'Mutasi tidak ditemukan' });
+    }
+
+    // Filter status IN (mutasi masuk)
+    let filtered = history.filter(e => e.status?.toUpperCase() === "IN");
+
+    // Jika user mau filter nominal tertentu (misal nominal=2000)
+    if (nominal) {
+      const cleanNominal = nominal.toString().replace(/\./g, ''); // hapus titik
+      filtered = filtered.filter(e =>
+        e.kredit.toString().replace(/\./g, '') === cleanNominal
+      );
+    }
+
+  } catch (err) {
+    res.status(500).json({ status: false, error: err.message });
+  }
+});
 
   // Profile (sama kayak getTransactionQris)
   app.get("/orderkuota/profile", async (req, res) => {
