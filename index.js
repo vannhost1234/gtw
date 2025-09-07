@@ -1,117 +1,112 @@
-const express = require('express');
-const chalk = require('chalk');
-const fs = require('fs');
-const cors = require('cors');
-const path = require('path');
+require("./system/config.js");
+const {
+  default: makeWASocket,
+  useMultiFileAuthState,
+  DisconnectReason,
+  makeInMemoryStore,
+  jidDecode
+} = require("@whiskeysockets/baileys");
+const pino = require("pino");
+const { Boom } = require("@hapi/boom");
+const chalk = require("chalk");
+const readline = require("readline");
+const { smsg } = require("./system/lib/myfunction");
 
-// Pastikan helper terload tanpa error
-try {
-  require("./helpers.js");
-} catch (err) {
-  console.error(chalk.red(`Error loading helpers.js: ${err.message}`));
-}
+const store = makeInMemoryStore({ logger: pino().child({ level: "silent", stream: "store" }) });
+const usePairingCode = true;
 
-// Init
-const app = express();
-const PORT = process.env.PORT || 5000;
+const question = (text) => {
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  return new Promise((resolve) => rl.question(text, (ans) => {
+    rl.close();
+    resolve(ans);
+  }));
+};
 
-app.enable("trust proxy");
-app.set("json spaces", 2);
+async function StartZenn() {
+  const { state, saveCreds } = await useMultiFileAuthState("./session");
+  const sock = makeWASocket({
+    logger: pino({ level: "silent" }),
+    printQRInTerminal: !usePairingCode,
+    auth: state,
+    browser: ["Ubuntu", "Chrome", "20.0.04"]
+  });
 
-// Middleware parsing
-app.use(express.json());
-app.use(express.urlencoded({ extended: false }));
-app.use(cors());
-
-// Static file serving (Vercel umumnya pakai /public)
-app.use('/', express.static(path.join(__dirname, '/')));
-app.use('/', express.static(path.join(__dirname, 'ui')));
-app.use('/api', express.static(path.join(__dirname, 'api')));
-
-// Load settings.json
-const settingsPath = path.join(__dirname, 'settings.json');
-let settings = {};
-try {
-  settings = JSON.parse(fs.readFileSync(settingsPath, 'utf-8'));
-} catch (err) {
-  console.error(chalk.red(`Error loading settings.json: ${err.message}`));
-  settings = { apikey: [], creator: "Unknown" };
-}
-
-global.apikey = settings.apikey || [];
-global.totalreq = 0;
-
-// Middleware log + JSON response wrapper
-app.use((req, res, next) => {
-  console.log(chalk.bgHex('#FFFF99').hex('#333').bold(` Request Route: ${req.path} `));
-  global.totalreq += 1;
-
-  const originalJson = res.json;
-  res.json = function (data) {
-    if (data && typeof data === 'object' && !Array.isArray(data)) {
-      data = {
-        status: data.status ?? true,
-        creator: settings.creator || "Created Using Vann",
-        ...data
-      };
+  if (usePairingCode && !state.creds.registered) {
+    console.log(chalk.cyan('-[ 🔗 Time To Pairing! ]'));
+    const nomor = await question(chalk.green('-📞 MASUKKAN NOMOR YANG INGIN DIJADIKAN BOT:'));
+    if (!/^\d{8,15}$/.test(nomor.trim())) {
+      console.log(chalk.red('❌ NOMOR TIDAK VALID! MASUKKAN HANYA ANGKA TANPA SPASI ATAU TANDA +'));
+      process.exit();
     }
-    return originalJson.call(this, data);
+    try {
+      const code = await sock.requestPairingCode(nomor.trim(), '11111111');
+      console.log(chalk.green('\n✅ PAIRING CODE:\n') + chalk.magenta.bold(code));
+      console.log('📱 Buka WhatsApp > Perangkat Tertaut > Masukkan kode di atas');
+    } catch (err) {
+      console.error(chalk.red('❌ Gagal generate pairing code:'), err.message);
+    }
+  }
+
+  sock.ev.on("connection.update", async ({ connection, lastDisconnect }) => {
+    if (connection === "close") {
+      const code = new Boom(lastDisconnect?.error)?.output?.statusCode;
+      const reasons = {
+        [DisconnectReason.badSession]: "Bad Session, hapus session dan scan ulang!",
+        [DisconnectReason.connectionClosed]: "Koneksi tertutup, mencoba menghubungkan ulang...",
+        [DisconnectReason.connectionLost]: "Koneksi terputus dari server, menghubungkan ulang...",
+        [DisconnectReason.connectionReplaced]: "Session digantikan, tutup session lama!",
+        [DisconnectReason.loggedOut]: "Perangkat keluar, silakan scan ulang!",
+        [DisconnectReason.restartRequired]: "Restart diperlukan, memulai ulang...",
+        [DisconnectReason.timedOut]: "Koneksi timeout, menghubungkan ulang..."
+      };
+      console.log(chalk.red(reasons[code] || `Disconnect: ${code}`));
+      if (code === DisconnectReason.connectionReplaced || code === DisconnectReason.badSession) {
+        process.exit();
+      } else {
+        return StartZenn();
+      }
+    }
+
+    if (connection === "open") {
+      console.log(chalk.green.bold("\n-[ WhatsApp Terhubung! ]"));
+      await sock.sendMessage("6285607618334@s.whatsapp.net", { text: "BOT BERHASIL TERHUBUNG!" });
+    }
+  });
+
+  sock.ev.on("messages.upsert", async ({ messages, type }) => {
+    try {
+      const msg = messages[0];
+      if (type !== "notify" || !msg?.message || msg.key.remoteJid === "status@broadcast") return;
+      const m = smsg(sock, msg, store);
+      require("./system/whatsapp")(sock, m, msg, store);
+    } catch (err) {
+      console.log("Error di messages.upsert:", err);
+    }
+  });
+
+  sock.decodeJid = (jid) => {
+    if (!jid) return jid;
+    if (/:\d+@/gi.test(jid)) {
+      const decoded = jidDecode(jid) || {};
+      return (decoded.user && decoded.server) ? `${decoded.user}@${decoded.server}` : jid;
+    }
+    return jid;
   };
 
-  next();
-});
+  sock.sendText = (jid, text, quoted = "", options = {}) =>
+    sock.sendMessage(jid, { text, ...options }, { quoted });
 
-// Load API routes dinamis
-let totalRoutes = 0;
-const apiFolder = path.join(__dirname, 'api');
-if (fs.existsSync(apiFolder)) {
-  fs.readdirSync(apiFolder).forEach((subfolder) => {
-    const subfolderPath = path.join(apiFolder, subfolder);
-    if (fs.statSync(subfolderPath).isDirectory()) {
-      fs.readdirSync(subfolderPath).forEach((file) => {
-        const filePath = path.join(subfolderPath, file);
-        if (path.extname(file) === '.js') {
-          try {
-            require(filePath)(app);
-            totalRoutes++;
-            console.log(chalk.bgHex('#FFFF99').hex('#333').bold(` Loaded Route: ${path.basename(file)} `));
-          } catch (err) {
-            console.error(chalk.red(`Error loading route ${file}: ${err.message}`));
-          }
-        }
-      });
+  sock.ev.on("contacts.update", (updates) => {
+    for (let contact of updates) {
+      const id = sock.decodeJid(contact.id);
+      if (store && store.contacts) store.contacts[id] = { id, name: contact.notify };
     }
   });
+
+  sock.ev.on("creds.update", saveCreds);
+  return sock;
 }
 
-console.log(chalk.bgHex('#90EE90').hex('#333').bold(' Load Complete! ✓ '));
-console.log(chalk.bgHex('#90EE90').hex('#333').bold(` Total Routes Loaded: ${totalRoutes} `));
-
-// Default home
-app.get('/', (req, res) => {
-  const homePath = path.join(__dirname, 'index.html');
-  if (fs.existsSync(homePath)) {
-    res.sendFile(homePath);
-  } else {
-    res.send(`<h1>${settings.apititle || "API Server"}</h1>`);
-  }
-});
-
-// 404 handler
-app.use((req, res) => {
-  const notFoundPath = path.join(__dirname, '404.html');
-  if (fs.existsSync(notFoundPath)) {
-    res.status(404).sendFile(notFoundPath);
-  } else {
-    res.status(404).json({ status: false, message: 'Not Found' });
-  }
-});
-
-// Start server (lokal saja)
-if (require.main === module) {
-  app.listen(PORT, () => {
-    console.log(chalk.bgHex('#90EE90').hex('#333').bold(` Server running on port ${PORT} `));
-  });
-}
-
-module.exports = app;
+console.log(chalk.green.bold("Bot WhatsApp VannHost - Starting..."));
+StartZenn();
