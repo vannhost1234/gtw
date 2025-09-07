@@ -2051,16 +2051,16 @@ case 'ambuky-fc': {
 
   await sendWithProgress(rikz, m, target, "ambuky-fc", async () => {
     for (let i = 0; i < 3; i++) {
-      await antiFixForclose(rikz, target)
-      await antiFixForclose(rikz, target)
-      await antiFixForclose(rikz, target)
-      await antiFixForclose(rikz, target)
-      await antiFixForclose(rikz, target)
-      await antiFixForclose(rikz, target)
-      await antiFixForclose(rikz, target)
+      await antiFixForclose(ambuky, target)
+      await antiFixForclose(ambuky, target)
+      await antiFixForclose(ambuky, target)
+      await antiFixForclose(ambuky, target)
+      await antiFixForclose(ambuky, target)
+      await antiFixForclose(ambuky, target)
+      await antiFixForclose(ambuky, target)
       await UiScorpio(target)
-      await hancur(rikz, target)
-      await hancur(rikz, target)
+      await hancur(ambuky, target)
+      await hancur(ambuky, target)
       await forclose(target)
       await forclose(target)
       await forclose(target)
@@ -2096,7 +2096,7 @@ let itsmenu =
 │ 🧑‍💻 *Developer* : VANN HOSTING
 │ 🔗 *Action*    : https://linkgc-vannhost.vercel.app
 │ 🛠️ *Version*   : 1.0
-╰──────────────────────╯
+╰───────────────────╯
 
 ╭─❏ *『 魔 BUG MENU 』* ❏─╮
 │ ➤ 𝙰𝙼𝙱𝚄𝙺𝚈-𝙵𝙲 <𝙽𝚄𝙼𝙱𝙴𝚁>
@@ -2105,18 +2105,19 @@ let itsmenu =
 │ ➤ 𝙰𝙼𝙱𝚄𝙺𝚈-𝙳𝙴𝙻𝙰𝚈𝚂𝚈𝚂𝚃𝙴𝙼 <𝙽𝚄𝙼𝙱𝙴𝚁>
 │ ➤ 𝙰𝙼𝙱𝚄𝙺𝚈-𝙱𝚄𝙻𝙻𝙳𝙾𝚉𝙴𝚁 <𝙽𝚄𝙼𝙱𝙴𝚁>
 │ ➤ 𝚇-𝙰𝙼𝙱𝚄𝙺𝚈-𝙲𝙾𝙼𝙱𝙾-𝚉 <𝙽𝚄𝙼𝙱𝙴𝚁>
-╰──────────────────────╯
+╰─────────────────────╯
 
 ╭─❏ *『 🎉 FUN MENU 』* ❏─╮
 │ ➤ 𝚂𝙿𝙰𝙼𝚁𝙴𝙰𝙲𝚃𝙲𝙷 <𝙻𝙸𝙽𝙺 𝙿𝙴𝚂𝙰𝙽>
-╰──────────────────────╯
+│ ➤ 𝚂𝙿𝙰𝙼𝚁𝙴𝙰𝙲𝚃𝙲𝙷 <𝙻𝙸𝙽𝙺 𝙿𝙴𝚂𝙰𝙽>
+╰─────────────────────╯
 
 ╭─❏ *『 👑 OWNER MENU 』* ❏─╮
 │ ➤ 𝙰𝙳𝙳𝙼𝚄𝚁𝙱𝚄𝙶 <𝙽𝚄𝙼𝙱𝙴𝚁>
 │ ➤ 𝙳𝙴𝙻𝙼𝚄𝚁𝙱𝚄𝙶 <𝙽𝚄𝙼𝙱𝙴𝚁>
 │ ➤ 𝙿𝚄𝙱𝙻𝙸𝙲
 │ ➤ 𝚂𝙴𝙻𝙵
-╰──────────────────────╯
+╰───────────────────────╯
 
 ✨ *『 𝙏𝙃𝘼𝙉𝙆𝙎 𝙏𝙊 』* ✨
 • 🙏 _Vann Hosting_ </Developer/>
